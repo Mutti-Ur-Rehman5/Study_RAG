@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
-import { OfficeParser } from "officeparser";
+import officeParser from "officeparser";
 
 export const parseDocument = async (filePath, fileType) => {
   switch (fileType) {
@@ -19,21 +19,27 @@ export const parseDocument = async (filePath, fileType) => {
 const parsePdf = async (filePath) => {
   const buffer = await fs.readFile(filePath);
   const parser = new PDFParse({ data: buffer });
-  const data = await parser.getText();
 
-  const pages = [];
-  if (data.pages?.length) {
-    data.pages.forEach((page, i) => {
-      const trimmed = page.text?.trim();
-      if (trimmed) pages.push({ text: trimmed, pageNumber: i + 1 });
-    });
+  try {
+    const data = await parser.getText();
+
+    const pages = [];
+    if (data.pages?.length) {
+      data.pages.forEach((page, i) => {
+        const trimmed = page.text?.trim();
+        if (trimmed) pages.push({ text: trimmed, pageNumber: i + 1 });
+      });
+    }
+
+    if (pages.length === 0 && data.text?.trim()) {
+      pages.push({ text: data.text.trim(), pageNumber: 1 });
+    }
+
+    return pages;
+  } finally {
+    // always release the parser's internal resources
+    await parser.destroy();
   }
-
-  if (pages.length === 0 && data.text?.trim()) {
-    pages.push({ text: data.text.trim(), pageNumber: 1 });
-  }
-
-  return pages;
 };
 
 const parseDocx = async (filePath) => {
@@ -42,8 +48,10 @@ const parseDocx = async (filePath) => {
 };
 
 const parsePptx = async (filePath) => {
-  const ast = await OfficeParser.parseOffice(filePath);
-  const text = ast.toText?.() || (await ast.to?.("text")) || "";
+  const ast = await officeParser.parseOffice(filePath);
+
+  // ast.to("text") returns a plain-text version of the parsed document
+  const text = (await ast.to?.("text")) || ast.toText?.() || "";
 
   const slides = text
     .split(/\n{2,}/)

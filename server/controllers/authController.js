@@ -7,6 +7,38 @@ const signToken = (id) =>
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
 
+const updateStreak = async (user) => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (!user.lastActiveDate) {
+    user.currentStreak = 1;
+    user.lastActiveDate = now;
+    await user.save();
+    return;
+  }
+
+  const lastActive = new Date(user.lastActiveDate);
+  const lastActiveDateOnly = new Date(lastActive.getFullYear(), lastActive.getMonth(), lastActive.getDate());
+
+  const diffTime = today - lastActiveDateOnly;
+  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 1) {
+    user.currentStreak += 1;
+    user.lastActiveDate = now;
+    await user.save();
+  } else if (diffDays > 1) {
+    user.currentStreak = 1;
+    user.lastActiveDate = now;
+    await user.save();
+  } else {
+    // Same day (diffDays === 0 or negative due to timezone anomalies), just update lastActiveDate
+    user.lastActiveDate = now;
+    await user.save();
+  }
+};
+
 export const register = async (req, res) => {
   const { name, email, password } = req.body;
 
@@ -20,7 +52,13 @@ export const register = async (req, res) => {
   }
 
   const hashed = await bcrypt.hash(password, 12);
-  const user = await User.create({ name, email, password: hashed });
+  const user = await User.create({ 
+    name, 
+    email, 
+    password: hashed,
+    currentStreak: 1,
+    lastActiveDate: new Date()
+  });
 
   const token = signToken(user._id);
 
@@ -33,7 +71,7 @@ export const register = async (req, res) => {
 
   res.status(201).json({
     token,
-    user: { id: user._id, name: user.name, email: user.email },
+    user: { id: user._id, name: user.name, email: user.email, currentStreak: user.currentStreak },
   });
 };
 
@@ -49,6 +87,8 @@ export const login = async (req, res) => {
     return res.status(401).json({ message: "Invalid email or password" });
   }
 
+  await updateStreak(user);
+
   const token = signToken(user._id);
 
   res.cookie("token", token, {
@@ -60,16 +100,18 @@ export const login = async (req, res) => {
 
   res.json({
     token,
-    user: { id: user._id, name: user.name, email: user.email },
+    user: { id: user._id, name: user.name, email: user.email, currentStreak: user.currentStreak },
   });
 };
 
 export const getMe = async (req, res) => {
+  await updateStreak(req.user);
   res.json({
     user: {
       id: req.user._id,
       name: req.user.name,
       email: req.user.email,
+      currentStreak: req.user.currentStreak,
     },
   });
 };

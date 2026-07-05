@@ -13,6 +13,9 @@ const chatSchema = new mongoose.Schema({
       snippet: String,
     },
   ],
+  isBookmarked: { type: Boolean, default: false },
+  language: { type: String, default: "english" },
+  feedback: { type: String, enum: ["up", "down", null], default: null },
   createdAt: { type: Date, default: Date.now },
 });
 

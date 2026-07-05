@@ -1,7 +1,9 @@
-export const ragAnswerPrompt = (context, question) => `
+export const ragAnswerPrompt = (context, question, langInstruction = "") => `
 You are a study assistant. Answer the student's question using ONLY the context below.
 If the answer is not present in the context, say "I couldn't find this in your uploaded documents."
 Always mention which source (file name + page number) supports your answer.
+
+${langInstruction}
 
 CONTEXT:
 ${context}

@@ -7,7 +7,7 @@ import Document from "../models/Document.js";
 
 const SIMILARITY_THRESHOLD = 1.2;
 
-export const askQuestion = async ({ question, documentIds, userId }) => {
+export const askQuestion = async ({ question, documentIds, userId, language }) => {
   const queryEmbedding = await embedText(question);
 
   const docFilter = documentIds?.length
@@ -43,8 +43,17 @@ export const askQuestion = async ({ question, documentIds, userId }) => {
     fileName: docMap[c.documentId] || c.fileName || "Unknown",
   }));
 
+  let langInstruction = "";
+  if (language === "roman_urdu") {
+    langInstruction = "IMPORTANT: You MUST write your response in simple Roman Urdu (Urdu words written using the English/Latin alphabet, e.g. 'Yeh context aapki study materials se hai.'). Do NOT write in English or in Urdu script.";
+  } else if (language === "urdu_script") {
+    langInstruction = "IMPORTANT: You MUST write your response in beautiful Urdu script (using Urdu/Arabic Nastaliq characters). Do NOT write in English or in Roman Urdu.";
+  } else {
+    langInstruction = "Please write your response in clear, concise English.";
+  }
+
   const context = buildContextFromChunks(enrichedChunks);
-  const prompt = ragAnswerPrompt(context, question);
+  const prompt = ragAnswerPrompt(context, question, langInstruction);
   const answer = await generateText(prompt);
 
   const sources = enrichedChunks.map((c) => ({
