@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "installCommand": "npm run install:all",
+  "env": {
+    "PORT": "@port_production",
+    "MONGO_URI": "@mongo_uri_production",
+    "JWT_SECRET": "@jwt_secret_production",
+    "GEMINI_API_KEY": "@gemini_api_key_production",
+    "GROQ_API_KEY": "@groq_api_key_production",
+    "CHROMA_URL": "@chroma_url_production",
+    "CLIENT_URL": "@client_url_production"
+  },
+  "regions": ["iad1"],
+  "functions": {
+    "api/**/*.js": {
+      "memory": 1024,
+      "maxDuration": 30
+    },
+    "server/server.js": {
+      "memory": 2048,
+      "maxDuration": 60
+    }
+  },
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "api/$1.js",
+      "methods": ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+    },
+    {
+      "src": "/(.*)",
+      "dest": "client/dist/index.html",
+      "status": 200
+    }
+  ]
+}
